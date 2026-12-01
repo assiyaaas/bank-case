@@ -13,7 +13,6 @@ import java.time.Duration;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** The dev profile binds app.downstream from yaml. Nothing opens a socket to port 9090. */
 @SpringBootTest(classes = BankCaseManagementApplication.class)
 @ActiveProfiles("dev")
 class DownstreamPropertiesTest {

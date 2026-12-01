@@ -16,7 +16,6 @@
     <name>domain</name>
     <description>CaseId, CaseStatus, CasePolicy, Rule: plain Java, no Spring</description>
 
-    <!-- junit-jupiter only: an import of org.springframework here does not compile -->
     <dependencies>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

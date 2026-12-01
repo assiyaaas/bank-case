@@ -1,4 +1,3 @@
-# The laptop. css/css is the classroom default from Lab 3, not a real secret.
 spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/css
@@ -9,3 +8,13 @@ app:
   downstream:
     base-url: http://localhost:9090
     timeout: 2s
+  jwt:
+    secret: dev-only-bank-case-jwt-secret-change-me-0123456789
+  dev-users:
+    accounts:
+      - username: nargiz
+        password-hash: "{bcrypt}$2a$10$8yYFK/embgHvg8l4Uy5T0.XxuqH3uu5JJloFJDQv3t/8td3E1M8JS"
+        role: OFFICER
+      - username: asiya
+        password-hash: "{bcrypt}$2a$10$UsUE.IETK4hB66yBRQkqXekUqa4gvr0W6qoHAadXlKHVpUEfiYvsu"
+        role: SUPERVISOR

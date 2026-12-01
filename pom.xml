@@ -6,11 +6,10 @@
 
     <modelVersion>4.0.0</modelVersion>
 
-    <!-- The parent only manages versions; domain still gets no Spring dependency -->
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.5</version>
+        <version>3.4.13</version>
         <relativePath/>
     </parent>
 

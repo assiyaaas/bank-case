@@ -24,17 +24,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/**
- * Slice test: only the JPA layer (EntityManager, Hibernate, Flyway, CaseJpa).
- * No CaseService, no rules, no notifier in the context.
- * Runs on the real PostgreSQL (no embedded database replacement).
- * @DataJpaTest is @Transactional: every test is rolled back, the table stays empty.
- */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ContextConfiguration(classes = BankCaseManagementApplication.class)
 @Import(CaseJpa.class)
-// the slice does not translate exceptions by itself; the full application does, and CaseService relies on it
 @ImportAutoConfiguration(PersistenceExceptionTranslationAutoConfiguration.class)
 class CaseJpaSliceTest {
 
@@ -62,7 +55,7 @@ class CaseJpaSliceTest {
         CaseId id = CaseId.newId();
         cases.insert(CaseMapper.toEntity(id, number, new CaseStatus.New(), "Card blocked"));
         cases.flush();
-        em.clear(); // forget the cached object, read the row from the database
+        em.clear();
 
         CaseEntity row = em.find(CaseEntity.class, id.value());
 
@@ -85,7 +78,7 @@ class CaseJpaSliceTest {
     @Test
     void checkConstraintRejectsUnknownStatus() {
         CaseEntity row = CaseMapper.toEntity(CaseId.newId(), number, new CaseStatus.New(), "bad status");
-        row.setStatus("BANANA"); // Hibernate would store it; the CHECK in V1 stops it
+        row.setStatus("BANANA");
 
         cases.insert(row);
 

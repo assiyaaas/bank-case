@@ -16,12 +16,10 @@ public class CaseJpa {
         this.em = em;
     }
 
-    // persist always inserts; Spring Data save() with our UUID would SELECT first
     public void insert(CaseEntity row) {
         em.persist(row);
     }
 
-    // read only: no insert, no flush
     public Optional<CaseEntity> find(UUID id) {
         return Optional.ofNullable(em.find(CaseEntity.class, id));
     }
@@ -36,7 +34,6 @@ public class CaseJpa {
         return n.intValue();
     }
 
-    // sends the pending INSERTs now, so a UNIQUE violation is thrown inside the caller's catch
     public void flush() {
         em.flush();
     }

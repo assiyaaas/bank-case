@@ -12,8 +12,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CasePolicyTest {
 
-    // ---------- Status table from the README ----------
-
     @Nested
     @DisplayName("Status transitions")
     class Transitions {
@@ -48,15 +46,12 @@ class CasePolicyTest {
             IllegalStateException e = assertThrows(IllegalStateException.class,
                     () -> CasePolicy.move(new CaseStatus.New(), new CaseStatus.Resolved()));
 
-            // all three checks run and are reported together, even if the first one fails
             assertAll("error message",
                     () -> assertTrue(e.getMessage().contains("New")),
                     () -> assertTrue(e.getMessage().contains("Resolved")),
                     () -> assertTrue(e.getMessage().contains("not allowed")));
         }
     }
-
-    // ---------- CaseId (UUID, surrogate key) ----------
 
     @Nested
     @DisplayName("CaseId")
@@ -85,8 +80,6 @@ class CasePolicyTest {
             assertEquals(id, CaseId.of(id.value().toString()));
         }
     }
-
-    // ---------- CaseNumber (CASE-001, business key) ----------
 
     @Nested
     @DisplayName("CaseNumber")

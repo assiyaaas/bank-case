@@ -10,7 +10,7 @@ public class CasePolicy {
             return to;
         }
 
-        throw new IllegalStateException("Transition from " + from.getClass().getSimpleName() +
+        throw new TransitionNotAllowed("Transition from " + from.getClass().getSimpleName() +
                 " to " + to.getClass().getSimpleName() + " is not allowed.");
     }
 }

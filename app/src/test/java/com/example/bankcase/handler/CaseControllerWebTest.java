@@ -2,41 +2,47 @@ package com.example.bankcase.handler;
 
 import com.example.bankcase.config.BankCaseManagementApplication;
 import com.example.bankcase.config.CaseService;
+import com.example.bankcase.config.SecurityConfig;
 import com.example.bankcase.domain.CaseId;
 import com.example.bankcase.domain.CaseNumber;
 import com.example.bankcase.domain.CaseView;
 import com.example.bankcase.domain.DuplicateCase;
 import com.example.bankcase.domain.MissingCase;
+import com.example.bankcase.domain.TransitionNotAllowed;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.emptyOrNullString;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.emptyOrNullString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Web slice: only the controller, the advice and Jackson. CaseService is a mock,
- * so no PostgreSQL and no real HTTP server. Locks 201, 400, 404, 409 and the correlation header.
- */
-@WebMvcTest(CaseController.class)
+@WebMvcTest(controllers = {CaseController.class, MeController.class})
 @ContextConfiguration(classes = BankCaseManagementApplication.class)
+@Import({SecurityConfig.class, SecurityErrors.class})
 class CaseControllerWebTest {
 
     private static final String CASES = "/api/v1/bank-cases";
@@ -47,13 +53,121 @@ class CaseControllerWebTest {
     @MockitoBean
     private CaseService service;
 
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
+
+    private static RequestPostProcessor officer() {
+        return jwt().jwt(t -> t.subject("nargiz")).authorities(new SimpleGrantedAuthority("ROLE_OFFICER"));
+    }
+
+    private static RequestPostProcessor supervisor() {
+        return jwt().jwt(t -> t.subject("asiya")).authorities(new SimpleGrantedAuthority("ROLE_SUPERVISOR"));
+    }
+
+    @Test
+    void noTokenIs401AndServiceNeverRuns() throws Exception {
+        mvc.perform(get(CASES + "/" + UUID.randomUUID()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+                .andExpect(jsonPath("$.message").value("valid token required"))
+                .andExpect(jsonPath("$.correlationId", not(emptyOrNullString())));
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void anonymousCreateIs401() throws Exception {
+        mvc.perform(post(CASES)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"businessKey":"CASE-001","title":"Card blocked"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void officerCannotResolve() throws Exception {
+        mvc.perform(post(CASES + "/" + UUID.randomUUID() + "/resolve").with(officer())
+                        .header("X-Correlation-Id", "sec-403"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.message").value("not allowed for your role"))
+                .andExpect(jsonPath("$.correlationId").value("sec-403"));
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void supervisorResolvesWithTheNameFromTheToken() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(service.resolve(new CaseId(id), "asiya"))
+                .thenReturn(new CaseView(new CaseId(id), new CaseNumber("CASE-001"), "Resolved", "Card blocked"));
+
+        mvc.perform(post(CASES + "/" + id + "/resolve").with(supervisor())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"actor":"somebody-else","role":"SUPERVISOR"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("Resolved"));
+
+        verify(service).resolve(new CaseId(id), "asiya");
+    }
+
+    @Test
+    void officerTakesACaseIntoWork() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(service.take(new CaseId(id), "nargiz"))
+                .thenReturn(new CaseView(new CaseId(id), new CaseNumber("CASE-001"), "InProgress", "Card blocked"));
+
+        mvc.perform(post(CASES + "/" + id + "/take").with(officer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("InProgress"));
+    }
+
+    @Test
+    void forbiddenMoveIs409() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(service.resolve(any(CaseId.class), anyString()))
+                .thenThrow(new TransitionNotAllowed("Transition from New to Resolved is not allowed."));
+
+        mvc.perform(post(CASES + "/" + id + "/resolve").with(supervisor()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("TRANSITION_NOT_ALLOWED"));
+    }
+
+    @Test
+    void meReturnsTheUserFromTheToken() throws Exception {
+        mvc.perform(get("/api/me").with(officer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("nargiz"))
+                .andExpect(jsonPath("$.authorities[0]").value("ROLE_OFFICER"));
+    }
+
+    @Test
+    void meWithoutTokenIs401() throws Exception {
+        mvc.perform(get("/api/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    @Test
+    void unlistedPathWithTokenIs403() throws Exception {
+        mvc.perform(get("/internal/admin").with(supervisor()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
     @Test
     void validBodyIsCreatedWithLocation() throws Exception {
         UUID id = UUID.randomUUID();
         when(service.register(any(CaseId.class), eq(new CaseNumber("CASE-001")), eq("Card blocked")))
                 .thenReturn(new CaseView(new CaseId(id), new CaseNumber("CASE-001"), "New", "Card blocked"));
 
-        mvc.perform(post(CASES)
+        mvc.perform(post(CASES).with(officer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"businessKey":"CASE-001","title":"Card blocked"}
@@ -68,7 +182,7 @@ class CaseControllerWebTest {
 
     @Test
     void blankTitleIs400AndServiceNeverRuns() throws Exception {
-        mvc.perform(post(CASES)
+        mvc.perform(post(CASES).with(officer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"businessKey":"CASE-001","title":"   "}
@@ -83,7 +197,7 @@ class CaseControllerWebTest {
 
     @Test
     void blankBusinessKeyIs400() throws Exception {
-        mvc.perform(post(CASES)
+        mvc.perform(post(CASES).with(officer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"businessKey":"","title":"Card blocked"}
@@ -99,7 +213,7 @@ class CaseControllerWebTest {
     void titleOf121CharactersIs400() throws Exception {
         String title = "x".repeat(121);
 
-        mvc.perform(post(CASES)
+        mvc.perform(post(CASES).with(officer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"businessKey\":\"CASE-001\",\"title\":\"" + title + "\"}"))
                 .andExpect(status().isBadRequest())
@@ -114,7 +228,7 @@ class CaseControllerWebTest {
         when(service.register(any(CaseId.class), eq(new CaseNumber("CASE-001")), eq(title)))
                 .thenReturn(new CaseView(new CaseId(id), new CaseNumber("CASE-001"), "New", title));
 
-        mvc.perform(post(CASES)
+        mvc.perform(post(CASES).with(officer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"businessKey\":\"CASE-001\",\"title\":\"" + title + "\"}"))
                 .andExpect(status().isCreated())
@@ -125,7 +239,7 @@ class CaseControllerWebTest {
 
     @Test
     void bodyThatIsNotJsonIs400() throws Exception {
-        mvc.perform(post(CASES)
+        mvc.perform(post(CASES).with(officer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("not json"))
                 .andExpect(status().isBadRequest())
@@ -135,7 +249,7 @@ class CaseControllerWebTest {
 
     @Test
     void wrongContentTypeIs415() throws Exception {
-        mvc.perform(post(CASES)
+        mvc.perform(post(CASES).with(officer())
                         .contentType(MediaType.TEXT_PLAIN)
                         .content("CASE-001"))
                 .andExpect(status().isUnsupportedMediaType())
@@ -147,7 +261,7 @@ class CaseControllerWebTest {
         UUID id = UUID.randomUUID();
         when(service.require(new CaseId(id))).thenThrow(new MissingCase(new CaseId(id)));
 
-        mvc.perform(get(CASES + "/" + id))
+        mvc.perform(get(CASES + "/" + id).with(officer()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }
@@ -157,7 +271,7 @@ class CaseControllerWebTest {
         when(service.register(any(CaseId.class), eq(new CaseNumber("CASE-001")), eq("Card blocked again")))
                 .thenThrow(new DuplicateCase(new CaseNumber("CASE-001")));
 
-        mvc.perform(post(CASES)
+        mvc.perform(post(CASES).with(officer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"businessKey":"CASE-001","title":"Card blocked again"}
@@ -169,7 +283,7 @@ class CaseControllerWebTest {
 
     @Test
     void businessKeyInThePathIs400NotFound() throws Exception {
-        mvc.perform(get(CASES + "/CASE-001"))
+        mvc.perform(get(CASES + "/CASE-001").with(officer()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION"))
                 .andExpect(jsonPath("$.message").value("id must be a UUID"));
@@ -179,7 +293,7 @@ class CaseControllerWebTest {
 
     @Test
     void correlationHeaderComesBackInTheErrorBody() throws Exception {
-        mvc.perform(post(CASES)
+        mvc.perform(post(CASES).with(officer())
                         .header("X-Correlation-Id", "req-42")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -194,7 +308,7 @@ class CaseControllerWebTest {
         UUID id = UUID.randomUUID();
         when(service.require(new CaseId(id))).thenThrow(new IllegalStateException("Unknown status in database: X"));
 
-        mvc.perform(get(CASES + "/" + id))
+        mvc.perform(get(CASES + "/" + id).with(officer()))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.code").value("INTERNAL"))
                 .andExpect(jsonPath("$.message").value("unexpected error"))
