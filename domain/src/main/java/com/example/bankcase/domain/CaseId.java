@@ -10,7 +10,6 @@ public record CaseId(UUID value) {
         }
     }
 
-
     public static CaseId newId() {
         return new CaseId(UUID.randomUUID());
     }

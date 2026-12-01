@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bank Case Management</title>
+    <link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+    <div class="brand">
+        <span class="logo">BC</span>
+        <div>
+            <h1>Bank Case Management</h1>
+            <p class="sub">Customer cases from New to Resolved</p>
+        </div>
+    </div>
+    <div id="who" class="who hidden">
+        <span id="whoName"></span>
+        <span id="whoRole" class="badge"></span>
+        <button id="logout" class="ghost">Log out</button>
+    </div>
+</header>
+
+<main>
+    <section class="card roles">
+        <h2>Roles</h2>
+        <table>
+            <thead><tr><th>Action</th><th>OFFICER</th><th>SUPERVISOR</th><th>No token</th></tr></thead>
+            <tbody>
+            <tr><td>Open and read a case</td><td>yes</td><td>yes</td><td>401</td></tr>
+            <tr><td>Take into work (New → InProgress)</td><td>yes</td><td>yes</td><td>401</td></tr>
+            <tr><td><strong>Resolve</strong> (InProgress → Resolved)</td><td>403</td><td>yes</td><td>401</td></tr>
+            </tbody>
+        </table>
+        <p class="devnote">Dev-only users (profile <code>dev</code>):
+            <code>nargiz</code> (OFFICER), <code>asiya</code> (SUPERVISOR).
+            Passwords are handed out privately; only their BCrypt hashes are in the repo.</p>
+    </section>
+
+    <section id="loginCard" class="card">
+        <h2>Sign in</h2>
+        <form id="loginForm" autocomplete="off">
+            <label>Username <input id="username" name="username" required></label>
+            <label>Password <input id="password" name="password" type="password" required></label>
+            <button type="submit">Sign in</button>
+        </form>
+        <div class="row">
+            <button id="anonCall" class="ghost">Call the API without a token</button>
+        </div>
+    </section>
+
+    <section id="workCard" class="card hidden">
+        <h2>Signed in</h2>
+        <p class="meta">User <strong id="meName"></strong>, role <strong id="meRole"></strong>,
+            token valid for <strong id="meExpires"></strong> minutes</p>
+
+        <form id="createForm" class="inline" autocomplete="off">
+            <label>Business key <input id="businessKey" placeholder="CASE-001" required></label>
+            <label>Title <input id="title" maxlength="200" placeholder="Card blocked" required></label>
+            <button type="submit">Open case</button>
+        </form>
+
+        <div id="caseBox" class="case hidden">
+            <div>
+                <span class="label">Case</span> <strong id="caseKey"></strong>
+                <span class="label">status</span> <span id="caseStatus" class="status"></span>
+            </div>
+            <div class="actions">
+                <button id="readCase" class="ghost">Read</button>
+                <button id="takeCase">Take into work</button>
+                <button id="resolveCase" class="locked">Resolve (SUPERVISOR only)</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Last response</h2>
+        <div id="result" class="result empty">No request yet.</div>
+    </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

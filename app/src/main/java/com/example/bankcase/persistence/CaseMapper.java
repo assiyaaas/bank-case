@@ -5,7 +5,6 @@ import com.example.bankcase.domain.CaseNumber;
 import com.example.bankcase.domain.CaseStatus;
 import com.example.bankcase.domain.CaseView;
 
-/** Domain types in, entity out. Only translates: the policy decides whether a move is legal. */
 public final class CaseMapper {
 
     private CaseMapper() {
@@ -20,17 +19,15 @@ public final class CaseMapper {
         return row;
     }
 
-    // entity out of the service: callers get the view, never the entity
     public static CaseView toView(CaseEntity row) {
         return new CaseView(
                 new CaseId(row.getId()),
                 new CaseNumber(row.getBusinessKey()),
-                toText(fromText(row.getStatus())), // an unknown token throws here, not on the wire
+                toText(fromText(row.getStatus())),
                 row.getTitle());
     }
 
-    // sealed status -> text column
-    static String toText(CaseStatus status) {
+    public static String toText(CaseStatus status) {
         return switch (status) {
             case CaseStatus.New n -> "New";
             case CaseStatus.InProgress p -> "InProgress";
@@ -38,8 +35,7 @@ public final class CaseMapper {
         };
     }
 
-    // text column -> sealed status; unknown text throws, never becomes a new status
-    static CaseStatus fromText(String text) {
+    public static CaseStatus fromText(String text) {
         return switch (text) {
             case "New" -> new CaseStatus.New();
             case "InProgress" -> new CaseStatus.InProgress();

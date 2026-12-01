@@ -2,12 +2,15 @@ package com.example.bankcase.handler;
 
 import com.example.bankcase.domain.DuplicateCase;
 import com.example.bankcase.domain.MissingCase;
+import com.example.bankcase.domain.TransitionNotAllowed;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -19,16 +22,27 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.UUID;
 
-/**
- * The only place that knows 400, 404, 409, 415 and 500.
- * Domain exceptions get a status here; the stack trace stays in the log.
- */
 @RestControllerAdvice
 public class ApiErrors {
 
     static final String CORRELATION_HEADER = "X-Correlation-Id";
 
     private static final Logger log = LoggerFactory.getLogger(ApiErrors.class);
+
+    @ExceptionHandler(AuthenticationException.class)
+    ResponseEntity<ApiError> badLogin(AuthenticationException ex, HttpServletRequest req) {
+        return body(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "bad username or password", req);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    ResponseEntity<ApiError> forbidden(AccessDeniedException ex, HttpServletRequest req) {
+        return body(HttpStatus.FORBIDDEN, "FORBIDDEN", "not allowed for your role", req);
+    }
+
+    @ExceptionHandler(TransitionNotAllowed.class)
+    ResponseEntity<ApiError> transition(TransitionNotAllowed ex, HttpServletRequest req) {
+        return body(HttpStatus.CONFLICT, "TRANSITION_NOT_ALLOWED", ex.getMessage(), req);
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ApiError> invalid(MethodArgumentNotValidException ex, HttpServletRequest req) {
@@ -39,7 +53,6 @@ public class ApiErrors {
         return body(HttpStatus.BAD_REQUEST, "VALIDATION", message, req);
     }
 
-    // GET /api/v1/bank-cases/CASE-001: the business key is not the path id
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     ResponseEntity<ApiError> badPathId(MethodArgumentTypeMismatchException ex, HttpServletRequest req) {
         return body(HttpStatus.BAD_REQUEST, "VALIDATION", ex.getName() + " must be a UUID", req);
@@ -65,7 +78,6 @@ public class ApiErrors {
         return body(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED", "content type must be application/json", req);
     }
 
-    // an unknown path (or an actuator endpoint that is not exposed) stays 404, not 500
     @ExceptionHandler(NoResourceFoundException.class)
     ResponseEntity<ApiError> noSuchPath(NoResourceFoundException ex, HttpServletRequest req) {
         return body(HttpStatus.NOT_FOUND, "NOT_FOUND", "no such path", req);
@@ -88,7 +100,6 @@ public class ApiErrors {
         return ResponseEntity.status(status).body(new ApiError(code, message, correlation(req)));
     }
 
-    // echo the caller's id; mint one when the header is missing or blank (week 13 moves this into a filter)
     static String correlation(HttpServletRequest req) {
         String id = req.getHeader(CORRELATION_HEADER);
         if (id == null || id.isBlank()) {

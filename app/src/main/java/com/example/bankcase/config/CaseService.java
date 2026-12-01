@@ -9,16 +9,23 @@ import com.example.bankcase.domain.DuplicateCase;
 import com.example.bankcase.domain.MissingCase;
 import com.example.bankcase.domain.Rule;
 import com.example.bankcase.persistence.CaseJpa;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import static com.example.bankcase.persistence.CaseMapper.fromText;
 import static com.example.bankcase.persistence.CaseMapper.toEntity;
+import static com.example.bankcase.persistence.CaseMapper.toText;
 import static com.example.bankcase.persistence.CaseMapper.toView;
 
 @Service
 public class CaseService {
+
+    private static final Logger log = LoggerFactory.getLogger(CaseService.class);
 
     private final Rule rules;
     private final CaseNotifier notifier;
@@ -36,8 +43,6 @@ public class CaseService {
         return to;
     }
 
-    // READ_COMMITTED is the PostgreSQL default, written out so the choice is visible:
-    // no dirty reads; a duplicate business_key is stopped by UNIQUE, not by the isolation level
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public CaseView register(CaseId id, CaseNumber number, String title) {
         var row = toEntity(id, number, new CaseStatus.New(), title);
@@ -50,7 +55,6 @@ public class CaseService {
         return toView(row);
     }
 
-    // GET: loads only. No register, no move, no flush
     @Transactional(readOnly = true)
     public CaseView require(CaseId id) {
         return cases.find(id.value())
@@ -59,10 +63,30 @@ public class CaseService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
+    public CaseView take(CaseId id, String actor) {
+        return transition(id, new CaseStatus.InProgress(), actor);
+    }
+
+    @PreAuthorize("hasRole('SUPERVISOR')")
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public CaseView resolve(CaseId id, String actor) {
+        return transition(id, new CaseStatus.Resolved(), actor);
+    }
+
+    private CaseView transition(CaseId id, CaseStatus to, String actor) {
+        var row = cases.find(id.value()).orElseThrow(() -> new MissingCase(id));
+        CaseStatus from = fromText(row.getStatus());
+        move(id, from, to);
+        row.setStatus(toText(to));
+        cases.flush();
+        log.info("case {} moved from {} to {} by {}", id.value(), from, to, actor);
+        return toView(row);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void insertTwice(CaseNumber number) {
         cases.insert(toEntity(CaseId.newId(), number, new CaseStatus.New(), "Card blocked"));
         try {
-            // a second UUID, the same business key
             cases.insert(toEntity(CaseId.newId(), number, new CaseStatus.New(), "Card blocked again"));
             cases.flush();
         } catch (DataIntegrityViolationException e) {
