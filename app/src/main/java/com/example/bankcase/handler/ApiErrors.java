@@ -20,12 +20,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-import java.util.UUID;
-
 @RestControllerAdvice
 public class ApiErrors {
-
-    static final String CORRELATION_HEADER = "X-Correlation-Id";
 
     private static final Logger log = LoggerFactory.getLogger(ApiErrors.class);
 
@@ -90,21 +86,13 @@ public class ApiErrors {
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiError> unexpected(Exception ex, HttpServletRequest req) {
-        String correlationId = correlation(req);
+        String correlationId = CorrelationFilter.correlation();
         log.error("unexpected error, correlationId={}", correlationId, ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(new ApiError("INTERNAL", "unexpected error", correlationId));
     }
 
     private static ResponseEntity<ApiError> body(HttpStatus status, String code, String message, HttpServletRequest req) {
-        return ResponseEntity.status(status).body(new ApiError(code, message, correlation(req)));
-    }
-
-    static String correlation(HttpServletRequest req) {
-        String id = req.getHeader(CORRELATION_HEADER);
-        if (id == null || id.isBlank()) {
-            return UUID.randomUUID().toString();
-        }
-        return id;
+        return ResponseEntity.status(status).body(new ApiError(code, message, CorrelationFilter.correlation()));
     }
 }

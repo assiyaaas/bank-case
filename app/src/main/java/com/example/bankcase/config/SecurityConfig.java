@@ -51,6 +51,7 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
                         .requestMatchers(POST, "/api/v1/auth/login").permitAll()
                         .requestMatchers(GET, "/actuator/health", "/actuator/info").permitAll()
+                        .requestMatchers("/actuator/**").permitAll()
                         .requestMatchers(GET, "/", "/index.html", "/app.css", "/app.js", "/favicon.ico").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers(POST, "/api/v1/bank-cases/*/resolve").hasRole(SUPERVISOR)

@@ -65,7 +65,7 @@ Errors are `{"code","message","correlationId"}`, no stack trace:
 - 404 `NOT_FOUND`, 409 `DUPLICATE` or `TRANSITION_NOT_ALLOWED`
 - 415 `UNSUPPORTED`, 500 `INTERNAL`
 
-`X-Correlation-Id` is echoed, or a new one is created.
+`X-Correlation-Id` is chosen once by `CorrelationFilter` (see Observability).
 
 Swagger: `/swagger-ui.html`, spec at `/v3/api-docs`. Use **Authorize** with a token from login.
 
@@ -75,7 +75,9 @@ Swagger: `/swagger-ui.html`, spec at `/v3/api-docs`. Use **Authorize** with a to
 - `application-dev.yaml`: local database, downstream `http://localhost:9090` with `2s` timeout, dev JWT secret.
 - `application-prod.yaml`: everything from env vars (`CSS_DB_URL`, `CSS_DB_USER`, `CSS_DB_PASSWORD`, `CSS_DOWNSTREAM_URL`, `CSS_JWT_SECRET`).
 
-Actuator exposes only `health` and `info`.
+Actuator exposes only `health` and `info`. `env`, `metrics`, `beans` and `heapdump` are 404.
+
+`server.port` is `${PORT:8080}`; locally it stays 8080.
 
 ## Security
 
@@ -112,7 +114,58 @@ Resolve takes the actor from `Authentication.getName()`, never from JSON. OFFICE
 
 Secret `app.jwt.secret`: in dev yaml, `${CSS_JWT_SECRET}` in prod, at least 32 characters, not in Java code.
 
-Filter chain order: login, health, page, Swagger, resolve (SUPERVISOR), `/api/v1/**` (both roles), `/api/me`, then `denyAll`. CSRF off, stateless, no form login, no Basic.
+Filter chain order: login, health, other actuator paths (404, not exposed), page, Swagger, resolve (SUPERVISOR), `/api/v1/**` (both roles), `/api/me`, then `denyAll`. CSRF off, stateless, no form login, no Basic.
+
+## Downstream
+
+Every status change (`take`, `resolve`) calls `POST {app.downstream.base-url}/notifications` with `caseId` and `status`, **after** the row is committed. It is a side effect, not a required check.
+
+| | Notification after commit |
+|---|---|
+| When | After `InProgress` / `Resolved` is committed |
+| Timeout or 5xx | **A timeout completes the action.** The case stays `Resolved`, the client gets **200**. |
+| What is logged | `correlationId` and `notification failed` |
+| Second time | A second resolve of a resolved case returns it and does not call the notifier again |
+
+- Timeout, 429 and 5xx map to `DownstreamUnavailable`; other 4xx map to `DownstreamRejected`. Both live in `domain`, both are caught in `CaseService`.
+- 503 and 422 do not apply to this operation: resolve keeps its 200.
+- The POST is sent once, never retried. No read to retry.
+- Client: `RestClient` built from `DownstreamProperties`; connect and read timeout are `app.downstream.timeout` (`2s`).
+
+## Observability
+
+Two signals: **logs** and **metrics**.
+
+- `CorrelationFilter` runs before Spring Security. It takes `X-Correlation-Id` if it is 1–64 characters with no spaces, otherwise it creates one UUID. The same id goes into the response header, the MDC, every error body (400, 401, 403, 404, 409, 500), the outgoing POST and the log line `correlationId=<id>`.
+- Logs carry ids only: no case title, IIN, password or token.
+- Metrics stay in-process (the `RestClient.Builder` is the one Boot observes). `/actuator/metrics` is 404.
+
+## Docker
+
+```powershell
+docker build -t bank-case-management:local .
+docker run --rm -p 8080:8080 `
+  -e SPRING_PROFILES_ACTIVE=prod `
+  -e CSS_DB_URL=jdbc:postgresql://host.docker.internal:5432/css `
+  -e CSS_DB_USER=css `
+  -e CSS_DB_PASSWORD=css `
+  -e CSS_JWT_SECRET=<32+ characters> `
+  -e CSS_DOWNSTREAM_URL=http://host.docker.internal:9090 `
+  bank-case-management:local
+```
+
+PostgreSQL runs on the host; inside the container `localhost` is the container itself, so the URL uses `host.docker.internal`. Flyway applies `V1` on start. The image is JRE + one jar, runs as user `app`, has no secrets.
+
+- `GET http://localhost:8080/actuator/health` → 200 `{"status":"UP"}`
+- `GET http://localhost:8080/actuator/env` → 404
+
+No public host; the image is not pushed anywhere.
+
+## CI
+
+`.github/workflows/ci.yml` runs `mvn -B -ntp verify` against Postgres 16 and Temurin 21 on every push and pull request. No deploy job.
+
+Green run: _add the Actions run URL here_
 
 ## Auth page
 
@@ -126,7 +179,9 @@ The token is kept only in a JavaScript variable.
 - `CaseServiceNotifierTest`: Mockito, notify once, never on a forbidden move.
 - `CaseJpaSliceTest`: JPA only, `UNIQUE` and `CHECK`.
 - `CaseDatabaseTest`: counts 0 and 1.
-- `CaseControllerWebTest`: web slice with security. 401, 403, senior resolve, `/api/me`, and Lab 4 codes with a token.
+- `CaseControllerWebTest`: web slice with security and `CorrelationFilter`. 401, 403, senior resolve, `/api/me`, Lab 4 codes with a token, one correlation id in header and body.
+- `HttpCaseNotifierTest`: real socket, no Spring. 1 s sleep vs 200 ms client gives `DownstreamUnavailable`; 503 / 429 / 400 posted once; outgoing header carries the id.
+- `CaseServiceDownstreamTest`: timeout, 503 and 400 still resolve; a second resolve does not notify.
 - `TokenServiceTest`: issue a token and decode it.
 - `ApiIntegrationTest`: real login on PostgreSQL, full flow.
 - `DownstreamPropertiesTest`, `CaseServiceTest`, `DomainHasNoSpringTest`.
