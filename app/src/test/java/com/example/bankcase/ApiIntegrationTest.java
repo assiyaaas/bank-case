@@ -217,11 +217,11 @@ class ApiIntegrationTest {
     }
 
     @Test
-    void dangerousActuatorEndpointsStayClosed() throws Exception {
+    void dangerousActuatorEndpointsAre404() throws Exception {
         String supervisor = supervisor();
-        for (String path : new String[]{"/actuator/env", "/actuator/beans", "/actuator/heapdump", "/actuator/shutdown"}) {
-            mvc.perform(get(path)).andExpect(status().isUnauthorized());
-            mvc.perform(get(path).header("Authorization", supervisor)).andExpect(status().isForbidden());
+        for (String path : new String[]{"/actuator/env", "/actuator/metrics", "/actuator/beans", "/actuator/heapdump"}) {
+            mvc.perform(get(path)).andExpect(status().isNotFound());
+            mvc.perform(get(path).header("Authorization", supervisor)).andExpect(status().isNotFound());
         }
     }
 

@@ -19,10 +19,14 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import com.jayway.jsonpath.JsonPath;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.emptyOrNullString;
 import static org.hamcrest.Matchers.endsWith;
@@ -42,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(controllers = {CaseController.class, MeController.class})
 @ContextConfiguration(classes = BankCaseManagementApplication.class)
-@Import({SecurityConfig.class, SecurityErrors.class})
+@Import({SecurityConfig.class, SecurityErrors.class, CorrelationFilter.class})
 class CaseControllerWebTest {
 
     private static final String CASES = "/api/v1/bank-cases";
@@ -314,5 +318,43 @@ class CaseControllerWebTest {
                 .andExpect(jsonPath("$.message").value("unexpected error"))
                 .andExpect(jsonPath("$.trace").doesNotExist())
                 .andExpect(jsonPath("$.exception").doesNotExist());
+    }
+
+    @Test
+    void ownCorrelationIdComesBackInHeaderAndBody() throws Exception {
+        mvc.perform(get(CASES + "/" + UUID.randomUUID()).header("X-Correlation-Id", "bank-4421"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("X-Correlation-Id", "bank-4421"))
+                .andExpect(jsonPath("$.correlationId").value("bank-4421"));
+    }
+
+    @Test
+    void missingHeaderGetsOneUuidInHeaderAndBody() throws Exception {
+        MvcResult r = mvc.perform(get(CASES + "/" + UUID.randomUUID()))
+                .andExpect(status().isUnauthorized())
+                .andReturn();
+        String id = r.getResponse().getHeader("X-Correlation-Id");
+        assertEquals(id, UUID.fromString(id).toString());
+        assertEquals(id, JsonPath.read(r.getResponse().getContentAsString(), "$.correlationId"));
+    }
+
+    @Test
+    void tooLongHeaderIsReplacedOnce() throws Exception {
+        String longId = "a".repeat(65);
+        MvcResult r = mvc.perform(get(CASES + "/" + UUID.randomUUID()).header("X-Correlation-Id", longId))
+                .andExpect(status().isUnauthorized())
+                .andReturn();
+        String id = r.getResponse().getHeader("X-Correlation-Id");
+        assertNotEquals(longId, id);
+        assertEquals(id, JsonPath.read(r.getResponse().getContentAsString(), "$.correlationId"));
+    }
+
+    @Test
+    void forbiddenUsesTheFilterId() throws Exception {
+        mvc.perform(post(CASES + "/" + UUID.randomUUID() + "/resolve").with(officer())
+                        .header("X-Correlation-Id", "bank-403"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("X-Correlation-Id", "bank-403"))
+                .andExpect(jsonPath("$.correlationId").value("bank-403"));
     }
 }

@@ -5,6 +5,8 @@ import com.example.bankcase.domain.CaseNotifier;
 import com.example.bankcase.domain.CaseNumber;
 import com.example.bankcase.domain.CaseStatus;
 import com.example.bankcase.domain.CaseView;
+import com.example.bankcase.domain.DownstreamRejected;
+import com.example.bankcase.domain.DownstreamUnavailable;
 import com.example.bankcase.domain.DuplicateCase;
 import com.example.bankcase.domain.MissingCase;
 import com.example.bankcase.domain.Rule;
@@ -16,6 +18,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import static com.example.bankcase.persistence.CaseMapper.fromText;
 import static com.example.bankcase.persistence.CaseMapper.toEntity;
@@ -39,7 +43,7 @@ public class CaseService {
 
     public CaseStatus move(CaseId id, CaseStatus from, CaseStatus to) {
         rules.check(from, to);
-        notifier.caseMoved(id, to);
+        notifySafely(id, to);
         return to;
     }
 
@@ -76,11 +80,36 @@ public class CaseService {
     private CaseView transition(CaseId id, CaseStatus to, String actor) {
         var row = cases.find(id.value()).orElseThrow(() -> new MissingCase(id));
         CaseStatus from = fromText(row.getStatus());
-        move(id, from, to);
+        if (from.equals(to)) {
+            return toView(row);
+        }
+        rules.check(from, to);
         row.setStatus(toText(to));
         cases.flush();
         log.info("case {} moved from {} to {} by {}", id.value(), from, to, actor);
+        afterCommit(() -> notifySafely(id, to));
         return toView(row);
+    }
+
+    private void notifySafely(CaseId id, CaseStatus to) {
+        try {
+            notifier.caseMoved(id, to);
+        } catch (DownstreamUnavailable | DownstreamRejected e) {
+            log.info("case {} notification failed: {}", id.value(), e.getMessage());
+        }
+    }
+
+    private static void afterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

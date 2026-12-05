@@ -15,11 +15,16 @@ spring:
     out-of-order: false
 
 server:
+  port: ${PORT:8080}
   error:
     include-stacktrace: never
     include-message: never
     include-binding-errors: never
     include-exception: false
+
+logging:
+  pattern:
+    level: "%5p correlationId=%X{correlationId:-}"
 
 management:
   endpoints:
