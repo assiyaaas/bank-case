@@ -49,6 +49,33 @@ Arrows point inward: `app` packages depend on `domain`, never the other way. `pe
 
 `domain` has no Spring dependency, so a Spring import there does not compile. `DomainHasNoSpringTest` also checks for JDBC, JPA and validation imports.
 
+## Architecture
+
+Bank Case Management is **one modular monolith**: one Spring Boot program, one PostgreSQL database, one deploy.
+
+**Modules**
+
+| Module | What it owns |
+|---|---|
+| `domain` (Maven module) | case ids, statuses, `CasePolicy`, rules, the `CaseNotifier` port, domain errors. Plain Java, compiles without `spring-web` |
+| `app` → `handler` | HTTP: REST controllers, login, `ApiErrors`, `CorrelationFilter` |
+| `app` → `config` | `CaseService` (transactions), security, beans |
+| `app` → `persistence` | JPA entity and repository for `bank_case`; Flyway owns the schema |
+| `app` → `client` | `HttpCaseNotifier`, the only outbound HTTP call |
+| `app` → `static` | the auth page served at `/` by the same process |
+
+**External systems**
+
+| System | How we talk to it |
+|---|---|
+| PostgreSQL | JDBC through JPA; schema from Flyway `V1` |
+| Notification service | one `POST /notifications` after commit, `app.downstream.base-url`, timeout `2s`. Side effect: a timeout does not undo the status |
+| Browser | the auth page on `/`, JWT in a JavaScript variable only |
+
+**What could become a service later:** notifications. They already sit behind the `CaseNotifier` port and run after commit, so moving them out changes only the adapter in `client`, not `domain` or `CaseService`.
+
+**What we did not split, and why:** case status and its storage stay together. A status change and its row must commit in one transaction; across two services that becomes a distributed transaction, a second deploy and a network failure in the middle of every change. One team and one database do not need that.
+
 ## Run
 
 ```bash
