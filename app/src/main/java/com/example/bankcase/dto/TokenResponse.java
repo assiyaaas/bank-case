@@ -1,4 +1,4 @@
-package com.example.bankcase.handler;
+package com.example.bankcase.dto;
 
 public record TokenResponse(String accessToken, String tokenType, long expiresIn) {
 }

@@ -1,4 +1,4 @@
-package com.example.bankcase.handler;
+package com.example.bankcase.dto;
 
 import jakarta.validation.constraints.NotBlank;
 

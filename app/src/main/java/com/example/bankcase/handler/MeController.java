@@ -1,5 +1,7 @@
 package com.example.bankcase.handler;
 
+import com.example.bankcase.dto.ApiError;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
