@@ -124,7 +124,7 @@ Swagger: `/swagger-ui.html`, spec at `/v3/api-docs`. Use **Authorize** with a to
 
 - `application.yaml`: shared settings, default profile `dev`, no secrets.
 - `application-dev.yaml`: local database, downstream `http://localhost:9090` with `2s` timeout, dev JWT secret.
-- `application-prod.yaml`: everything from env vars (`CSS_DB_URL`, `CSS_DB_USER`, `CSS_DB_PASSWORD`, `CSS_DOWNSTREAM_URL`, `CSS_JWT_SECRET`).
+- `application-prod.yaml`: everything from env vars (`CSS_DB_URL`, `CSS_DB_USER`, `CSS_DB_PASSWORD`, `APP_DOWNSTREAM_BASEURL`, `CSS_JWT_SECRET`, `CSS_OFFICER_PASSWORD_HASH`, `CSS_SUPERVISOR_PASSWORD_HASH`). A missing one stops the boot.
 
 Actuator exposes only `health` and `info`. `env`, `metrics`, `beans` and `heapdump` are 404.
 
@@ -145,12 +145,12 @@ Roles: **OFFICER** (junior) and **SUPERVISOR** (senior). Locked action: **resolv
 | Health, info, page, Swagger | yes | yes | allowed |
 | Anything else | 403 | 403 | 401 |
 
-Dev users (profile `dev` only):
+Users (the same two names in `dev` and `prod`):
 
 - `nargiz`: OFFICER
 - `asiya`: SUPERVISOR
 
-Only BCrypt hashes are stored, in `application-dev.yaml` under `app.dev-users`. The plain passwords are not in the repository; they are given to the reviewer privately. To change one, put a new `{bcrypt}` hash in that file. Prod has no users.
+Only BCrypt hashes are stored, in `application-dev.yaml` under `app.dev-users`. The plain passwords are not in the repository; they are given to the reviewer privately. To change one, put a new `{bcrypt}` hash in that file. In `prod` the hashes come only from the env vars `CSS_OFFICER_PASSWORD_HASH` and `CSS_SUPERVISOR_PASSWORD_HASH` on the host, never from git.
 
 Login: `POST /api/v1/auth/login` returns `accessToken`, `tokenType: Bearer`, `expiresIn: 900`.
 
@@ -201,7 +201,9 @@ docker run --rm -p 8080:8080 `
   -e CSS_DB_USER=css `
   -e CSS_DB_PASSWORD=css `
   -e CSS_JWT_SECRET=<32+ characters> `
-  -e CSS_DOWNSTREAM_URL=http://host.docker.internal:9090 `
+  -e APP_DOWNSTREAM_BASEURL=http://host.docker.internal:9090 `
+  -e CSS_OFFICER_PASSWORD_HASH=<{bcrypt} hash> `
+  -e CSS_SUPERVISOR_PASSWORD_HASH=<{bcrypt} hash> `
   bank-case-management:local
 ```
 
@@ -210,13 +212,34 @@ PostgreSQL runs on the host; inside the container `localhost` is the container i
 - `GET http://localhost:8080/actuator/health` → 200 `{"status":"UP"}`
 - `GET http://localhost:8080/actuator/env` → 404
 
-No public host; the image is not pushed anywhere.
+The image is not pushed to a registry; Render builds the same `Dockerfile` (see Deploy).
 
 ## CI
 
-`.github/workflows/ci.yml` runs `mvn -B -ntp verify` against Postgres 16 and Temurin 21 on every push and pull request. No deploy job.
+`.github/workflows/ci.yml` runs `mvn -B -ntp verify` against Postgres 16 and Temurin 21 on every push and pull request. A second job, `deploy`, runs only on a push to `main` after `verify` is green and POSTs the Render deploy hook from the GitHub secret `RENDER_DEPLOY_HOOK`. A pull request stops at `verify`; a red `main` does not deploy.
 
 Green run: https://github.com/assiyaaas/lab3_-/actions/runs/47501843548 (commit `b9f42b8`). Earlier green run for the Lab 6 commit `aca65ad`: https://github.com/assiyaaas/lab3_-/actions/runs/47497508239
+
+## Deploy
+
+One Docker web service and one PostgreSQL database on Render. Profile `prod`. Auto-deploy on Render is **off**; the `deploy` job in `ci.yml` is the only deploy.
+
+- API and page: _add the Render URL here_
+- Health: `<URL>/actuator/health` → 200 `{"status":"UP"}`; `<URL>/actuator/env` and `/actuator/heapdump` → 404
+- Database created: _add the date_ (free Postgres expires 30 days later)
+
+Env vars on the Render service (values only in the dashboard, names only in git):
+
+| Name | Value |
+|---|---|
+| `SPRING_PROFILES_ACTIVE` | `prod` |
+| `CSS_DB_URL` | `jdbc:postgresql://<internal host>:5432/<database>`, no password in the URL |
+| `CSS_DB_USER`, `CSS_DB_PASSWORD` | from the Render database page, not `css` / `css` |
+| `CSS_JWT_SECRET` | 32+ random characters |
+| `APP_DOWNSTREAM_BASEURL` | `https://example.com`, a stand-in so boot can bind the URL |
+| `CSS_OFFICER_PASSWORD_HASH`, `CSS_SUPERVISOR_PASSWORD_HASH` | `{bcrypt}` hashes for `nargiz` and `asiya` |
+
+`PORT` is set by Render. The free service sleeps after 15 minutes; open the URL a minute before the demo.
 
 ## Auth page
 

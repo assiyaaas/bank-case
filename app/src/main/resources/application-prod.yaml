@@ -6,7 +6,16 @@ spring:
 
 app:
   downstream:
-    base-url: ${CSS_DOWNSTREAM_URL}
+    base-url: ${APP_DOWNSTREAM_BASEURL}
     timeout: 2s
   jwt:
     secret: ${CSS_JWT_SECRET}
+  # same two accounts as dev; the {bcrypt} hashes live only in the host's env
+  dev-users:
+    accounts:
+      - username: nargiz
+        password-hash: ${CSS_OFFICER_PASSWORD_HASH}
+        role: OFFICER
+      - username: asiya
+        password-hash: ${CSS_SUPERVISOR_PASSWORD_HASH}
+        role: SUPERVISOR

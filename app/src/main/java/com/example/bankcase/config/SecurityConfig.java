@@ -6,7 +6,6 @@ import jakarta.servlet.DispatcherType;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Profile;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -105,21 +104,15 @@ public class SecurityConfig {
         return PasswordEncoderFactories.createDelegatingPasswordEncoder();
     }
 
+    // dev: hashes in application-dev.yaml. prod: hashes come from env vars set on the host, never from git.
     @Bean
-    @Profile("dev")
-    UserDetailsService devUsers(DevUsersProperties dev) {
+    UserDetailsService users(DevUsersProperties dev) {
         return new InMemoryUserDetailsManager(dev.accounts().stream()
                 .<UserDetails>map(a -> User.withUsername(a.username())
                         .password(a.passwordHash())
                         .roles(a.role())
                         .build())
                 .toList());
-    }
-
-    @Bean
-    @Profile("!dev")
-    UserDetailsService noUsers() {
-        return new InMemoryUserDetailsManager();
     }
 
     @Bean
