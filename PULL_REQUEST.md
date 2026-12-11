@@ -11,13 +11,13 @@ The Jira board was set up after these commits, so their titles say `CSS-??` or h
 | `22aecab` | Update README for Spring Boot integration | CSS-2 |
 | `c945042` | fix stop rule order, add package placeholders and tests | CSS-2 |
 | `38e1a61` | mocked notifier port, CaseId as UUID | CSS-3 |
-| `e43df40` | JPA and Flyway | CSS-5 |
-| `206d87b` | split into domain and app Maven modules, add JPA slice test | CSS-6 |
-| `4ef552d` | REST contract, profiles and actuator (Lab 4) | CSS-4 |
-| `399f321` | test: title of 120 characters is created | CSS-4 |
-| `8db121b` | CSS-7 Spring Security, JWT and the auth page (Lab 5) | CSS-7 |
-| `aca65ad` | Complete Lab 6 integration and Docker CI | CSS-8 |
-| `b9f42b8` | Remove unused CSS files | CSS-8 |
+| `9ae2cd1` | JPA and Flyway | CSS-5 |
+| `87dad72` | split into domain and app Maven modules, add JPA slice test | CSS-6 |
+| `39926dc` | REST contract, profiles and actuator (Lab 4) | CSS-4 |
+| `c7f6f13` | test: title of 120 characters is created | CSS-4 |
+| `8ae9688` | CSS-7 Spring Security, JWT and the auth page (Lab 5) | CSS-7 |
+| `4c06410` | Complete Lab 6 integration and Docker CI | CSS-8 |
+| `09d5e44` | Remove unused CSS files | CSS-8 |
 
 New commits start with the story ID, e.g. `CSS-9 add deploy job`.
 
