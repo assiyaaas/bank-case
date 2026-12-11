@@ -1,5 +1,7 @@
 package com.example.bankcase.handler;
 
+import com.example.bankcase.dto.ApiError;
+
 import com.example.bankcase.domain.DuplicateCase;
 import com.example.bankcase.domain.MissingCase;
 import com.example.bankcase.domain.TransitionNotAllowed;

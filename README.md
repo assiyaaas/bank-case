@@ -33,8 +33,8 @@ The rules live in `domain`: `CasePolicy` (the table), `CaseStopRule` (resolved i
 
 ```
   dto            client             handler              config
-  (no vendor     HttpCaseNotifier   CaseController       Application
-   JSON yet)     DownstreamConfig   AuthController       CaseService (@Service)
+  CreateCase     HttpCaseNotifier   CaseController       Application
+  CaseResponse   DownstreamConfig   AuthController       CaseService (@Service)
                                     ApiErrors            SecurityConfig, RuleConfig
        \               \                /                     |
         \               \              /               injects Rule
