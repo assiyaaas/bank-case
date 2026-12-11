@@ -224,9 +224,10 @@ Green run: https://github.com/assiyaaas/lab3_-/actions/runs/47501843548 (commit 
 
 One Docker web service and one PostgreSQL database on Render. Profile `prod`. Auto-deploy on Render is **off**; the `deploy` job in `ci.yml` is the only deploy.
 
-- API and page: _add the Render URL here_
-- Health: `<URL>/actuator/health` → 200 `{"status":"UP"}`; `<URL>/actuator/env` and `/actuator/heapdump` → 404
-- Database created: _add the date_ (free Postgres expires 30 days later)
+- API and page: https://bank-case-management.onrender.com
+- Health: https://bank-case-management.onrender.com/actuator/health → 200 `{"status":"UP"}`; `/actuator/env` and `/actuator/heapdump` → 404
+- Database `bank-case-db` (PostgreSQL 16, Oregon) created 2026-12-12; the free plan deletes it on 2027-01-11
+- First CD run: https://github.com/assiyaaas/lab3_-/actions/runs/48871389541 (verify, then deploy)
 
 Env vars on the Render service (values only in the dashboard, names only in git):
 
