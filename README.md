@@ -1,8 +1,12 @@
 # Bank Case Management
 
-A service for tracking bank customer cases from creation to resolution.
+## Product
 
-The core item is a **Case**: `CaseId` (UUID), `CaseNumber` (business key, e.g. `CASE-001`), status and title.
+We build Bank Case Management. Bank officers track customer cases from creation to resolution.
+
+## Core item
+
+A **Case**: `CaseId` (UUID), `CaseNumber` (business key, e.g. `CASE-001`), status (`New`, `InProgress`, `Resolved`) and title.
 
 ## Status table
 
@@ -13,8 +17,12 @@ The core item is a **Case**: `CaseId` (UUID), `CaseNumber` (business key, e.g. `
 | New | Resolved | No |
 | Resolved | New | No |
 
-- New to Resolved is forbidden: a case must be processed before it is resolved.
-- Resolved to anything is forbidden: a resolved case cannot change.
+The same four rows are the `@CsvSource` in `CasePolicyTest`.
+
+## Forbidden — why
+
+- **New → Resolved**: a case must be taken into work before it is resolved. Skipping that step would close a customer's problem nobody looked at.
+- **Resolved → New**: a resolved case is final. Reopening it would change a closed record in the bank's audit trail; a new problem is a new case.
 
 The rules live in `domain`: `CasePolicy` (the table), `CaseStopRule` (resolved is final), joined by `RuleChain`.
 
@@ -22,6 +30,22 @@ The rules live in `domain`: `CasePolicy` (the table), `CaseStopRule` (resolved i
 
 - `domain`: plain Java, no Spring. Ids, statuses, policy, rules, domain errors.
 - `app`: Spring Boot. Packages `config`, `handler`, `persistence`, `client`, `dto`.
+
+```
+  dto            client             handler              config
+  (no vendor     HttpCaseNotifier   CaseController       Application
+   JSON yet)     DownstreamConfig   AuthController       CaseService (@Service)
+                                    ApiErrors            SecurityConfig, RuleConfig
+       \               \                /                     |
+        \               \              /               injects Rule
+         \               \            /                       |
+                          domain  (Maven module, no Spring)
+              CaseId  CaseNumber  CaseStatus  CasePolicy
+              Rule  ←  TransitionRule, CaseStopRule  (RuleChain)
+              CaseNotifier (port), domain errors
+```
+
+Arrows point inward: `app` packages depend on `domain`, never the other way. `persistence` (JPA entity, `CaseJpa`, `CaseMapper`) sits beside them on the outside ring.
 
 `domain` has no Spring dependency, so a Spring import there does not compile. `DomainHasNoSpringTest` also checks for JDBC, JPA and validation imports.
 
@@ -165,7 +189,7 @@ No public host; the image is not pushed anywhere.
 
 `.github/workflows/ci.yml` runs `mvn -B -ntp verify` against Postgres 16 and Temurin 21 on every push and pull request. No deploy job.
 
-Green run: _add the Actions run URL here_
+Green run: https://github.com/assiyaaas/lab3_-/actions/runs/47501843548 (commit `b9f42b8`). Earlier green run for the Lab 6 commit `aca65ad`: https://github.com/assiyaaas/lab3_-/actions/runs/47497508239
 
 ## Auth page
 
