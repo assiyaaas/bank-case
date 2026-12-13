@@ -218,7 +218,7 @@ The image is not pushed to a registry; Render builds the same `Dockerfile` (see 
 
 `.github/workflows/ci.yml` runs `mvn -B -ntp verify` against Postgres 16 and Temurin 21 on every push and pull request. A second job, `deploy`, runs only on a push to `main` after `verify` is green and POSTs the Render deploy hook from the GitHub secret `RENDER_DEPLOY_HOOK`. A pull request stops at `verify`; a red `main` does not deploy.
 
-Green run: https://github.com/assiyaaas/lab3_-/actions/runs/47501843548 (commit `b9f42b8`). Earlier green run for the Lab 6 commit `aca65ad`: https://github.com/assiyaaas/lab3_-/actions/runs/47497508239
+Green run: https://github.com/assiyaaas/bank-case/actions/runs/47501843548 (commit `b9f42b8`). Earlier green run for the Lab 6 commit `aca65ad`: https://github.com/assiyaaas/bank-case/actions/runs/47497508239
 
 ## Deploy
 
@@ -227,7 +227,7 @@ One Docker web service and one PostgreSQL database on Render. Profile `prod`. Au
 - API and page: https://bank-case-management.onrender.com
 - Health: https://bank-case-management.onrender.com/actuator/health → 200 `{"status":"UP"}`; `/actuator/env` and `/actuator/heapdump` → 404
 - Database `bank-case-db` (PostgreSQL 16, Oregon) created 2026-12-12; the free plan deletes it on 2027-01-11
-- First CD run: https://github.com/assiyaaas/lab3_-/actions/runs/48871389541 (verify, then deploy)
+- First CD run: https://github.com/assiyaaas/bank-case/actions/runs/48871389541 (verify, then deploy)
 
 Env vars on the Render service (values only in the dashboard, names only in git):
 

@@ -31,10 +31,10 @@ New commits start with the story ID, e.g. `CSS-9 add deploy job`.
 - Actuator exposes `health` and `info` only; `env`, `metrics`, `beans`, `heapdump` are 404
 - `server.port: ${PORT:8080}`
 - `Dockerfile` (Maven build stage, JRE + one jar, user `app`, no secrets), `.dockerignore`
-- `.github/workflows/ci.yml`: Postgres 16, Temurin 21, `mvn -B -ntp verify` on push and pull request. No deploy job
+- `.github/workflows/ci.yml`: Postgres 16, Temurin 21, `mvn -B -ntp verify` on push and pull request. The `deploy` job was added later in CSS-9 (see the Deploy update below)
 - `CHANGELOG.md` with Rating 2 and the freeze line
 - Tests: `HttpCaseNotifierTest` (real socket: 1 s sleep vs 200 ms client, 503/429/400 posted once, outgoing header), `CaseServiceDownstreamTest` (timeout, 503 and 400 still resolve; second resolve does not notify), `CaseControllerWebTest` (one id in header and body, 65-char header replaced, 403 uses the filter id)
-- Green Actions verify: https://github.com/assiyaaas/lab3_-/actions/runs/47501843548
+- Green Actions verify: https://github.com/assiyaaas/bank-case/actions/runs/47501843548
 - Checked on a laptop: `docker run` with prod env vars against host PostgreSQL → `/actuator/health` 200 `{"status":"UP"}`, `/actuator/env` 404, `/actuator/heapdump` 404, process user `app`
 
 ## PR checklist
@@ -49,7 +49,24 @@ New commits start with the story ID, e.g. `CSS-9 add deploy job`.
 - [x] `/actuator/health` and `/actuator/info` only. `metrics`, `env`, and `heapdump` are 404
 - [x] `Dockerfile` is a JRE and one jar, user `app`, no secret. `.dockerignore` excludes `target` and `.env`
 - [x] `server.port` is `${PORT:8080}`. Local `docker run` health is 200 via `host.docker.internal`
-- [x] `ci.yml`: Postgres 16, Temurin 21, `mvn -B -ntp verify`. No deploy job
-- [x] Local container health is 200. Local `env` is 404. README has the `docker run` command and the Actions run. No public host
+- [x] `ci.yml`: Postgres 16, Temurin 21, `mvn -B -ntp verify`. A `deploy` job runs only on main after verify (CSS-9)
+- [x] Local container health is 200. Local `env` is 404. README has the `docker run` command and the Actions run. Public host: https://bank-case-management.onrender.com (CSS-9, CSS-10)
 - [x] `CHANGELOG.md` lists Rating 2 and "bug fixes only". No new endpoint after local health works
 - [x] `mvn -q verify` is green. Lab 3 counts and Lab 4 statuses still hold. No `target/` in git
+
+## Deploy update (CSS-9, CSS-10, CSS-11, CSS-12)
+- CD: second job `deploy` in `ci.yml`. It runs only on a push to `main` and only after `verify` is green. It POSTs the Render deploy hook from the GitHub secret `RENDER_DEPLOY_HOOK`. Auto-deploy on Render is off
+- Server: one Docker web service and one PostgreSQL 16 database on Render, profile `prod`. Public URL: https://bank-case-management.onrender.com
+- Database `bank-case-db` created 2026-12-12 (free plan, deleted on 2027-01-11)
+- Env var names are in the README Deploy section; the values are only in the Render dashboard
+- Prod users `nargiz` and `asiya` get their `{bcrypt}` hashes from env vars, not from git
+- CSS-11: request and response records moved into the `dto` package; CHANGELOG names the Render URL
+- CSS-12: README and PR notes point to the `bank-case` repository
+
+### Checklist
+- [x] Story IDs in the title
+- [x] CD runs only after green `verify`, only on `main`. A red `main` does not deploy
+- [x] Deploy hook is a GitHub secret, not in the workflow file
+- [x] Public `/actuator/health` is 200 UP; `/actuator/env` and `/actuator/heapdump` are 404
+- [x] The page at `/` is ours, login works, OFFICER gets 403 on resolve, SUPERVISOR resolves
+- [x] No new endpoint, table or role after the freeze
