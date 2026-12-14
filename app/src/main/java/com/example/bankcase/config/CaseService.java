@@ -21,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.util.List;
+
 import static com.example.bankcase.persistence.CaseMapper.fromText;
 import static com.example.bankcase.persistence.CaseMapper.toEntity;
 import static com.example.bankcase.persistence.CaseMapper.toText;
@@ -64,6 +66,13 @@ public class CaseService {
         return cases.find(id.value())
                 .map(row -> toView(row))
                 .orElseThrow(() -> new MissingCase(id));
+    }
+
+    @Transactional(readOnly = true)
+    public List<CaseView> list() {
+        return cases.all().stream()
+                .map(row -> toView(row))
+                .toList();
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

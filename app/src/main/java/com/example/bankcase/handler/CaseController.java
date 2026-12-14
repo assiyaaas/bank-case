@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -53,6 +54,17 @@ public class CaseController {
         CaseView created = cases.register(CaseId.newId(), new CaseNumber(body.businessKey()), body.title());
         URI location = URI.create("/api/v1/bank-cases/" + created.id().value());
         return ResponseEntity.created(location).body(CaseResponse.from(created));
+    }
+
+    @Operation(summary = "List all bank cases, newest first")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "All cases with their status"),
+            @ApiResponse(responseCode = "401", description = "valid token required",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @GetMapping
+    public List<CaseResponse> list() {
+        return cases.list().stream().map(CaseResponse::from).toList();
     }
 
     @Operation(summary = "Read one bank case by its UUID")

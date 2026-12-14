@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import com.jayway.jsonpath.JsonPath;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -119,6 +120,32 @@ class CaseControllerWebTest {
                 .andExpect(jsonPath("$.status").value("Resolved"));
 
         verify(service).resolve(new CaseId(id), "asiya");
+    }
+
+    @Test
+    void listShowsEveryCaseWithNumberTitleAndStatus() throws Exception {
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        when(service.list()).thenReturn(List.of(
+                new CaseView(new CaseId(first), new CaseNumber("BC-1004"), "New", "Unknown card payment abroad"),
+                new CaseView(new CaseId(second), new CaseNumber("BC-1001"), "Resolved", "Card blocked")));
+
+        mvc.perform(get(CASES).with(officer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].businessKey").value("BC-1004"))
+                .andExpect(jsonPath("$[0].title").value("Unknown card payment abroad"))
+                .andExpect(jsonPath("$[0].status").value("New"))
+                .andExpect(jsonPath("$[1].status").value("Resolved"));
+    }
+
+    @Test
+    void anonymousListIs401() throws Exception {
+        mvc.perform(get(CASES))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+
+        verifyNoInteractions(service);
     }
 
     @Test
