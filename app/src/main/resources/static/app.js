@@ -49,7 +49,51 @@ function showCase(view) {
     currentCase = view;
     $('caseBox').classList.remove('hidden');
     $('caseKey').textContent = view.businessKey;
+    $('caseTitle').textContent = view.title;
     $('caseStatus').textContent = view.status;
+    $('caseStatus').dataset.status = view.status;
+    document.querySelectorAll('.caseList button').forEach((b) =>
+        b.classList.toggle('selected', b.dataset.id === view.id));
+}
+
+function caseItem(view) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'caseItem';
+    button.dataset.id = view.id;
+    const key = document.createElement('strong');
+    key.textContent = view.businessKey;
+    const title = document.createElement('span');
+    title.textContent = view.title;
+    button.append(key, title);
+    button.addEventListener('click', () => showCase(view));
+    item.append(button);
+    return item;
+}
+
+async function loadCases() {
+    const result = await api('GET', '/api/v1/bank-cases');
+    if (result.status !== 200) {
+        show('list cases', result);
+        return;
+    }
+    for (const status of ['New', 'InProgress', 'Resolved']) {
+        const rows = result.json.filter((c) => c.status === status);
+        const list = $('list' + status);
+        list.replaceChildren(...rows.map(caseItem));
+        if (rows.length === 0) {
+            const empty = document.createElement('li');
+            empty.className = 'none';
+            empty.textContent = 'No cases';
+            list.append(empty);
+        }
+        $('count' + status).textContent = rows.length;
+    }
+    if (currentCase) {
+        const fresh = result.json.find((c) => c.id === currentCase.id);
+        if (fresh) showCase(fresh);
+    }
 }
 
 function signedIn(me, expiresIn) {
@@ -62,12 +106,17 @@ function signedIn(me, expiresIn) {
     $('who').classList.remove('hidden');
     $('loginCard').classList.add('hidden');
     $('workCard').classList.remove('hidden');
+    $('listCard').classList.remove('hidden');
+    loadCases();
 }
 
 function signedOut() {
     accessToken = null;
     $('who').classList.add('hidden');
     $('workCard').classList.add('hidden');
+    $('listCard').classList.add('hidden');
+    $('caseBox').classList.add('hidden');
+    currentCase = null;
     $('loginCard').classList.remove('hidden');
     $('password').value = '';
 }
@@ -113,9 +162,14 @@ $('createForm').addEventListener('submit', async (event) => {
         businessKey: $('businessKey').value,
         title: $('title').value
     });
-    if (result.status === 201) showCase(result.json);
+    if (result.status === 201) {
+        showCase(result.json);
+        loadCases();
+    }
     show('open case', result);
 });
+
+$('refreshList').addEventListener('click', loadCases);
 
 $('readCase').addEventListener('click', async () => {
     const result = await api('GET', '/api/v1/bank-cases/' + currentCase.id);
@@ -127,6 +181,7 @@ $('takeCase').addEventListener('click', async () => {
     const result = await api('POST', '/api/v1/bank-cases/' + currentCase.id + '/take');
     if (result.status === 200) showCase(result.json);
     show('take into work', result);
+    loadCases();
 });
 
 $('resolveCase').addEventListener('click', async () => {
@@ -134,6 +189,7 @@ $('resolveCase').addEventListener('click', async () => {
     if (result.status === 200) {
         showCase(result.json);
         show('resolve', result);
+        loadCases();
         return;
     }
     const after = await api('GET', '/api/v1/bank-cases/' + currentCase.id);

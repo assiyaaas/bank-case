@@ -62,14 +62,38 @@
         </form>
 
         <div id="caseBox" class="case hidden">
-            <div>
-                <span class="label">Case</span> <strong id="caseKey"></strong>
+            <div class="caseHead">
+                <span class="label">Case number</span> <strong id="caseKey"></strong>
                 <span class="label">status</span> <span id="caseStatus" class="status"></span>
             </div>
+            <div><span class="label">Reason</span> <span id="caseTitle"></span></div>
             <div class="actions">
                 <button id="readCase" class="ghost">Read</button>
                 <button id="takeCase">Take into work</button>
                 <button id="resolveCase" class="locked">Resolve (SUPERVISOR only)</button>
+            </div>
+        </div>
+    </section>
+
+    <section id="listCard" class="card hidden">
+        <div class="listHead">
+            <h2>Cases</h2>
+            <button id="refreshList" class="ghost">Refresh</button>
+        </div>
+        <p class="meta">Pick a case to see its number and reason. New cases are taken into work here,
+            then resolved from the In progress section.</p>
+        <div class="board">
+            <div class="column">
+                <h3>Incoming <span id="countNew" class="count">0</span></h3>
+                <ul id="listNew" class="caseList"></ul>
+            </div>
+            <div class="column">
+                <h3>In progress <span id="countInProgress" class="count">0</span></h3>
+                <ul id="listInProgress" class="caseList"></ul>
+            </div>
+            <div class="column">
+                <h3>Resolved <span id="countResolved" class="count">0</span></h3>
+                <ul id="listResolved" class="caseList"></ul>
             </div>
         </div>
     </section>

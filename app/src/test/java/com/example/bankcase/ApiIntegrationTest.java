@@ -190,6 +190,24 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void listShowsNewAndResolvedCasesFromTheTable() throws Exception {
+        String officer = officer();
+        String waiting = create(officer, "CASE-020");
+        String done = create(officer, "CASE-021");
+        mvc.perform(post(CASES + "/" + done + "/take").header("Authorization", officer))
+                .andExpect(status().isOk());
+        mvc.perform(post(CASES + "/" + done + "/resolve").header("Authorization", supervisor()))
+                .andExpect(status().isOk());
+
+        mvc.perform(get(CASES).header("Authorization", officer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[?(@.id == '" + waiting + "')].status").value("New"))
+                .andExpect(jsonPath("$[?(@.id == '" + done + "')].status").value("Resolved"))
+                .andExpect(jsonPath("$[?(@.id == '" + done + "')].title").value("Card blocked"));
+    }
+
+    @Test
     void meShowsTheUserAndRole() throws Exception {
         mvc.perform(get("/api/me").header("Authorization", supervisor()))
                 .andExpect(status().isOk())
